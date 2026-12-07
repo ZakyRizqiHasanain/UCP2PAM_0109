@@ -12,4 +12,16 @@
     <string name="gagal">Gagal Memuat Data</string>
     <string name="loading">Memuat...</string>
     <string name="attention">Perhatian!</string>
+
+    <string name="login_title">Masuk ke TernakKU</string>
+    <string name="register_title">Daftar Akun Baru</string>
+    <string name="username">Username*</string>
+    <string name="email">Email*</string>
+    <string name="password">Password*</string>
+    <string name="btn_login">Login</string>
+    <string name="btn_register">Daftar</string>
+    <string name="to_register">Belum punya akun? Daftar</string>
+    <string name="to_login">Sudah punya akun? Login</string>
+    <string name="logout">Keluar</string>
+    <string name="tanya_logout">Apakah Anda yakin ingin keluar?</string>
 </resources>
