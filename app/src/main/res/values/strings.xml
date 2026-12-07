@@ -24,4 +24,24 @@
     <string name="to_login">Sudah punya akun? Login</string>
     <string name="logout">Keluar</string>
     <string name="tanya_logout">Apakah Anda yakin ingin keluar?</string>
+
+    <string name="home_title">Katalog TernakKU</string>
+    <string name="entry_hewan">Tambah Ternak</string>
+    <string name="detail_hewan">Detail Ternak</string>
+    <string name="edit_hewan">Edit Ternak</string>
+    <string name="search_hint">Cari nama atau jenis ternak...</string>
+
+    <string name="nama_hewan">Nama Hewan*</string>
+    <string name="jenis_hewan">Jenis Hewan*</string>
+    <string name="tanggal_lahir">Tanggal Lahir (YYYY-MM-DD)</string>
+    <string name="harga_hewan">Harga (Rp)*</string>
+    <string name="status_hewan">Status</string>
+    <string name="status_tersedia">tersedia</string>
+    <string name="status_terjual">terjual</string>
+
+    <string name="nama_label">Nama Hewan :</string>
+    <string name="jenis_label">Jenis Hewan :</string>
+    <string name="tanggal_lahir_label">Tanggal Lahir :</string>
+    <string name="harga_label">Harga :</string>
+    <string name="status_label">Status :</string>
 </resources>
