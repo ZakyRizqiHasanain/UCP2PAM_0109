@@ -43,3 +43,39 @@ data class BaseMessageResponse(
     val success: Boolean = true,
     val message: String
 )
+
+data class DetailHewan(
+    val id: Int = 0,
+    val nama: String = "",
+    val jenis: String = "",
+    val tanggalLahir: String = "",
+    val harga: String = "",
+    val status: String = "tersedia"
+)
+
+data class UIStateHewan(
+    val detailHewan: DetailHewan = DetailHewan(),
+    val isEntryValid: Boolean = false
+)
+
+fun DetailHewan.toHewanRequest(): HewanRequest = HewanRequest(
+    nama = nama.trim(),
+    jenis = jenis.trim(),
+    tanggalLahir = tanggalLahir.trim().ifBlank { null },
+    harga = harga.toIntOrNull() ?: 0,
+    status = status
+)
+
+fun DataHewan.toDetailHewan(): DetailHewan = DetailHewan(
+    id = id,
+    nama = nama,
+    jenis = jenis,
+    tanggalLahir = tanggalLahir ?: "",
+    harga = harga.toString(),
+    status = status
+)
+
+fun DataHewan.toUiStateHewan(isEntryValid: Boolean = false): UIStateHewan = UIStateHewan(
+    detailHewan = this.toDetailHewan(),
+    isEntryValid = isEntryValid
+)
