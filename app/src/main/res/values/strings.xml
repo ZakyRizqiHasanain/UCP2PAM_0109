@@ -44,4 +44,8 @@
     <string name="tanggal_lahir_label">Tanggal Lahir :</string>
     <string name="harga_label">Harga :</string>
     <string name="status_label">Status :</string>
+
+    <string name="tanya_hapus">Apakah yakin akan menghapus data ternak ini?</string>
+    <string name="deskripsi_no_item">Belum ada data ternak. Tap + untuk menambah data.</string>
+    <string name="deskripsi_no_search">Data ternak yang dicari tidak ditemukan.</string>
 </resources>
