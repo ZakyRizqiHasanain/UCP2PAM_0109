@@ -34,3 +34,15 @@ data class LoginResponse(
     val token: String,
     val user: UserInfo
 )
+
+@kotlinx.serialization.Serializable
+data class ValidationErrorItem(
+    val msg: String = ""
+)
+
+@Serializable
+data class ApiErrorResponse(
+    val success: Boolean? = null,
+    val message: String? = null,
+    val errors: List<ValidationErrorItem>? = null
+)
