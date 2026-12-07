@@ -6,30 +6,225 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ternakku.R
 import com.example.ternakku.modeldata.DataHewan
+import com.example.ternakku.uicontroller.routes.DestinasiHome
+import com.example.ternakku.viewmodel.HomeViewModel
+import com.example.ternakku.viewmodel.PenyediaViewModel
 import com.example.ternakku.viewmodel.StatusUiHewan
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    navigateToItemEntry: () -> Unit,
+    onHewanClick: (Int) -> Unit,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = viewModel(factory = PenyediaViewModel.Factory)
+) {
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
+    var hewanYangAkanDihapus by remember { mutableStateOf<DataHewan?>(null) }
+
+    val statusUiHewan = viewModel.listHewan
+    val pesanAksi = viewModel.pesanAksi
+
+    LaunchedEffect(Unit) {
+        viewModel.loadHewan()
+    }
+
+    LaunchedEffect(statusUiHewan) {
+        if (statusUiHewan is StatusUiHewan.Unauthorized) {
+            onLogout()
+        }
+    }
+
+    LaunchedEffect(pesanAksi) {
+        if (pesanAksi != null) {
+            snackbarHostState.showSnackbar(pesanAksi)
+            viewModel.clearPesanAksi()
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        topBar = {
+            TernakTopAppBar(
+                title = stringResource(DestinasiHome.titleRes),
+                canNavigateBack = false,
+                scrollBehavior = scrollBehavior,
+                actions = {
+                    IconButton(onClick = { showLogoutDialog = true }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = stringResource(R.string.logout)
+                        )
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = navigateToItemEntry,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.padding(dimensionResource(id = R.dimen.padding_large))
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.entry_hewan)
+                )
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .fillMaxSize()
+        ) {
+            Text(
+                text = "Halo, ${viewModel.getUsername()}",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(
+                    horizontal = dimensionResource(id = R.dimen.padding_medium),
+                    vertical = dimensionResource(id = R.dimen.padding_small)
+                )
+            )
+
+            OutlinedTextField(
+                value = viewModel.searchQuery,
+                onValueChange = viewModel::updateSearchQuery,
+                placeholder = { Text(stringResource(R.string.search_hint)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null
+                    )
+                },
+                trailingIcon = {
+                    if (viewModel.searchQuery.isNotBlank()) {
+                        IconButton(onClick = { viewModel.updateSearchQuery("") }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = null
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = dimensionResource(id = R.dimen.padding_medium))
+            )
+
+            Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.padding_small)))
+
+            HomeBody(
+                statusUiHewan = statusUiHewan,
+                searchQuery = viewModel.searchQuery,
+                retryAction = { viewModel.loadHewan() },
+                onHewanClick = onHewanClick,
+                onDeleteClick = { hewanYangAkanDihapus = it },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text(stringResource(R.string.logout)) },
+            text = { Text(stringResource(R.string.tanya_logout)) },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text(stringResource(R.string.no))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        viewModel.logout()
+                        onLogout()
+                    }
+                ) {
+                    Text(stringResource(R.string.yes))
+                }
+            }
+        )
+    }
+
+    if (hewanYangAkanDihapus != null) {
+        AlertDialog(
+            onDismissRequest = { hewanYangAkanDihapus = null },
+            title = { Text(stringResource(R.string.attention)) },
+            text = { Text(stringResource(R.string.tanya_hapus)) },
+            dismissButton = {
+                TextButton(onClick = { hewanYangAkanDihapus = null }) {
+                    Text(stringResource(R.string.no))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val target = hewanYangAkanDihapus
+                        hewanYangAkanDihapus = null
+                        if (target != null) {
+                            viewModel.hapusHewan(target.id)
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.yes))
+                }
+            }
+        )
+    }
+}
 
 @Composable
 fun HomeBody(
