@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">TernakKU</string>
+
+    <string name="back">Kembali</string>
+    <string name="btn_submit">Simpan</string>
+    <string name="required_field">* Wajib diisi</string>
+    <string name="delete">Hapus</string>
+    <string name="update">Edit</string>
+    <string name="no">Tidak</string>
+    <string name="yes">Ya</string>
+    <string name="retry">Coba Lagi</string>
+    <string name="gagal">Gagal Memuat Data</string>
+    <string name="loading">Memuat...</string>
+    <string name="attention">Perhatian!</string>
 </resources>
