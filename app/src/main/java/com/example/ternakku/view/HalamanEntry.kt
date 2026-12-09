@@ -1,5 +1,9 @@
 package com.example.ternakku.view
 
+import android.R.attr.label
+import android.R.attr.singleLine
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,20 +14,34 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -36,10 +54,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ternakku.R
 import com.example.ternakku.modeldata.DetailHewan
 import com.example.ternakku.modeldata.UIStateHewan
+import com.example.ternakku.modeldata.isValidTanggalLahir
+import com.example.ternakku.modeldata.parseTanggalKeMillis
 import com.example.ternakku.uicontroller.routes.DestinasiEntry
 import com.example.ternakku.viewmodel.EntryViewModel
 import com.example.ternakku.viewmodel.PenyediaViewModel
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,6 +158,7 @@ fun EntryHewanBody(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FormInputHewan(
     detailHewan: DetailHewan,
@@ -146,6 +170,16 @@ fun FormInputHewan(
         stringResource(R.string.status_tersedia),
         stringResource(R.string.status_terjual)
     )
+    var showDatePicker by remember { mutableStateOf(false) }
+    val dateInteractionSource = remember { MutableInteractionSource() }
+
+    LaunchedEffect(dateInteractionSource, enabled) {
+        dateInteractionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Release && enabled) {
+                showDatePicker = true
+            }
+        }
+    }
 
     Column(
         modifier = modifier,
@@ -160,24 +194,113 @@ fun FormInputHewan(
             singleLine = true
         )
 
+        val isJenisInvalid = detailHewan.jenis.isNotEmpty() &&
+            !detailHewan.jenis.all { it in 'a'..'z' || it in 'A'..'Z' || it == ' ' }
+
         OutlinedTextField(
             value = detailHewan.jenis,
-            onValueChange = { onValueChange(detailHewan.copy(jenis = it)) },
+            onValueChange = { input ->
+                val filtered = input.filter { it in 'a'..'z' || it in 'A'..'Z' || it == ' ' }
+                onValueChange(detailHewan.copy(jenis = filtered))
+            },
             label = { Text(stringResource(R.string.jenis_hewan)) },
+            isError = isJenisInvalid,
+            supportingText = if (isJenisInvalid) {
+                { Text("Jenis hewan hanya boleh berisi huruf dan spasi") }
+            } else {
+                null
+            },
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             singleLine = true
         )
 
+        val isTanggalInvalid = detailHewan.tanggalLahir.isNotEmpty() &&
+            !isValidTanggalLahir(detailHewan.tanggalLahir)
+
         OutlinedTextField(
             value = detailHewan.tanggalLahir,
-            onValueChange = { onValueChange(detailHewan.copy(tanggalLahir = it)) },
+            onValueChange = {},
+            readOnly = true,
+            interactionSource = dateInteractionSource,
             label = { Text(stringResource(R.string.tanggal_lahir)) },
-            supportingText = { Text("Contoh: 2025-05-20 (opsional)") },
+            placeholder = { Text("Pilih tanggal (opsional)") },
+            isError = isTanggalInvalid,
+            supportingText = {
+                Text(
+                    if (isTanggalInvalid) {
+                        "Tanggal tidak valid, pilih ulang dari kalender atau hapus"
+                    } else {
+                        "Opsional — ketuk untuk memilih tanggal"
+                    }
+                )
+            },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (detailHewan.tanggalLahir.isNotEmpty() && enabled) {
+                        IconButton(onClick = { onValueChange(detailHewan.copy(tanggalLahir = "")) }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Hapus tanggal lahir"
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = { if (enabled) showDatePicker = true },
+                        enabled = enabled
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DateRange,
+                            contentDescription = "Pilih tanggal lahir"
+                        )
+                    }
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             singleLine = true
         )
+
+        if (showDatePicker) {
+            val today = LocalDate.now()
+            val todayMillis = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            val datePickerState = rememberDatePickerState(
+                initialSelectedDateMillis = parseTanggalKeMillis(detailHewan.tanggalLahir),
+                selectableDates = object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                        utcTimeMillis <= todayMillis
+
+                    override fun isSelectableYear(year: Int): Boolean =
+                        year <= today.year
+                }
+            )
+            DatePickerDialog(
+                onDismissRequest = { showDatePicker = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            datePickerState.selectedDateMillis?.let { millis ->
+                                val formatted = Instant.ofEpochMilli(millis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                    .toString()
+                                onValueChange(detailHewan.copy(tanggalLahir = formatted))
+                            }
+                            showDatePicker = false
+                        }
+                    ) {
+                        Text("Pilih")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDatePicker = false }) {
+                        Text("Batal")
+                    }
+                }
+            ) {
+                DatePicker(state = datePickerState)
+            }
+        }
 
         OutlinedTextField(
             value = detailHewan.harga,
