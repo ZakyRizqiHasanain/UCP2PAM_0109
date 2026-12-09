@@ -1,6 +1,7 @@
 package com.example.ternakku.modeldata
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 @kotlinx.serialization.Serializable
 data class RegisterRequest(
@@ -46,3 +47,15 @@ data class ApiErrorResponse(
     val message: String? = null,
     val errors: List<ValidationErrorItem>? = null
 )
+
+private val apiErrorJsonParser = Json { ignoreUnknownKeys = true }
+
+/**
+ * Mengambil pesan error utama dari response JSON backend (prioritas array `errors`, lalu `message`).
+ */
+fun parseApiErrorMessage(errText: String?): String? = try {
+    val errObj = errText?.let { apiErrorJsonParser.decodeFromString<ApiErrorResponse>(it) }
+    errObj?.errors?.firstOrNull()?.msg?.takeIf { it.isNotBlank() } ?: errObj?.message
+} catch (_: Exception) {
+    null
+}

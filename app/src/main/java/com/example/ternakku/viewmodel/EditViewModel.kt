@@ -6,16 +6,16 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.ternakku.modeldata.ApiErrorResponse
 import com.example.ternakku.modeldata.DetailHewan
 import com.example.ternakku.modeldata.UIStateHewan
+import com.example.ternakku.modeldata.isValidInput
+import com.example.ternakku.modeldata.parseApiErrorMessage
+import com.example.ternakku.modeldata.toDetailHewan
 import com.example.ternakku.modeldata.toHewanRequest
-import com.example.ternakku.modeldata.toUiStateHewan
 import com.example.ternakku.repositori.RepositoryTernak
 import com.example.ternakku.repositori.SessionManager
 import com.example.ternakku.uicontroller.routes.DestinasiEdit
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import java.io.IOException
 
 class EditViewModel(
@@ -37,8 +37,6 @@ class EditViewModel(
         private set
 
     private val idHewan: Int = checkNotNull(savedStateHandle[DestinasiEdit.itemIdArg])
-    private val jsonParser = Json { ignoreUnknownKeys = true }
-    private val dateRegex = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
     init {
         loadDetailHewan()
@@ -54,15 +52,13 @@ class EditViewModel(
                     sessionManager.clearSession()
                     isUnauthorized = true
                 } else if (response.isSuccessful && response.body() != null) {
-                    val data = response.body()!!.data
-                    uiStateHewan = data.toUiStateHewan(isEntryValid = true)
+                    val detail = response.body()!!.data.toDetailHewan()
+                    uiStateHewan = UIStateHewan(
+                        detailHewan = detail,
+                        isEntryValid = detail.isValidInput()
+                    )
                 } else {
-                    val errText = response.errorBody()?.string()
-                    val msg = try {
-                        errText?.let { jsonParser.decodeFromString<ApiErrorResponse>(it).message }
-                    } catch (e: Exception) {
-                        null
-                    }
+                    val msg = parseApiErrorMessage(response.errorBody()?.string())
                     errorMessage = msg ?: "Gagal memuat detail (${response.code()})"
                 }
             } catch (e: IOException) {
@@ -75,23 +71,17 @@ class EditViewModel(
         }
     }
 
-    private fun validasiInput(uiState: DetailHewan = uiStateHewan.detailHewan): Boolean {
-        val hargaValid = (uiState.harga.toIntOrNull() ?: 0) > 0
-        val tanggalValid = uiState.tanggalLahir.isBlank() || dateRegex.matches(uiState.tanggalLahir.trim())
-        return uiState.nama.isNotBlank() && uiState.jenis.isNotBlank() && hargaValid && tanggalValid
-    }
-
     fun updateUiState(detailHewan: DetailHewan) {
         errorMessage = null
         uiStateHewan = UIStateHewan(
             detailHewan = detailHewan,
-            isEntryValid = validasiInput(detailHewan)
+            isEntryValid = detailHewan.isValidInput()
         )
     }
 
     suspend fun editSatuHewan(): Boolean {
-        if (!validasiInput()) {
-            errorMessage = "Lengkapi nama, jenis, harga (> 0), dan format tanggal YYYY-MM-DD"
+        if (!uiStateHewan.detailHewan.isValidInput()) {
+            errorMessage = "Lengkapi nama, jenis (hanya huruf), harga (> 0), dan format tanggal YYYY-MM-DD"
             return false
         }
 
@@ -109,12 +99,7 @@ class EditViewModel(
             } else if (response.isSuccessful) {
                 true
             } else {
-                val errText = response.errorBody()?.string()
-                val msg = try {
-                    errText?.let { jsonParser.decodeFromString<ApiErrorResponse>(it).message }
-                } catch (e: Exception) {
-                    null
-                }
+                val msg = parseApiErrorMessage(response.errorBody()?.string())
                 errorMessage = msg ?: "Gagal mengubah data (${response.code()})"
                 false
             }

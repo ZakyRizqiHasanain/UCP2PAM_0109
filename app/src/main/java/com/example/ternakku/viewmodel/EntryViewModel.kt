@@ -4,13 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import com.example.ternakku.modeldata.ApiErrorResponse
 import com.example.ternakku.modeldata.DetailHewan
 import com.example.ternakku.modeldata.UIStateHewan
+import com.example.ternakku.modeldata.isValidInput
+import com.example.ternakku.modeldata.parseApiErrorMessage
 import com.example.ternakku.modeldata.toHewanRequest
 import com.example.ternakku.repositori.RepositoryTernak
 import com.example.ternakku.repositori.SessionManager
-import kotlinx.serialization.json.Json
 import java.io.IOException
 
 class EntryViewModel(
@@ -30,26 +30,17 @@ class EntryViewModel(
     var isUnauthorized by mutableStateOf(false)
         private set
 
-    private val jsonParser = Json { ignoreUnknownKeys = true }
-    private val dateRegex = Regex("^\\d{4}-\\d{2}-\\d{2}$")
-
-    private fun validasiInput(uiState: DetailHewan = uiStateHewan.detailHewan): Boolean {
-        val hargaValid = (uiState.harga.toIntOrNull() ?: 0) > 0
-        val tanggalValid = uiState.tanggalLahir.isBlank() || dateRegex.matches(uiState.tanggalLahir.trim())
-        return uiState.nama.isNotBlank() && uiState.jenis.isNotBlank() && hargaValid && tanggalValid
-    }
-
     fun updateUiState(detailHewan: DetailHewan) {
         errorMessage = null
         uiStateHewan = UIStateHewan(
             detailHewan = detailHewan,
-            isEntryValid = validasiInput(detailHewan)
+            isEntryValid = detailHewan.isValidInput()
         )
     }
 
     suspend fun addHewan(): Boolean {
-        if (!validasiInput()) {
-            errorMessage = "Lengkapi nama, jenis, harga (> 0), dan format tanggal YYYY-MM-DD"
+        if (!uiStateHewan.detailHewan.isValidInput()) {
+            errorMessage = "Lengkapi nama, jenis (hanya huruf), harga (> 0), dan format tanggal YYYY-MM-DD"
             return false
         }
 
@@ -64,12 +55,7 @@ class EntryViewModel(
             } else if (response.isSuccessful) {
                 true
             } else {
-                val errText = response.errorBody()?.string()
-                val msg = try {
-                    errText?.let { jsonParser.decodeFromString<ApiErrorResponse>(it).message }
-                } catch (e: Exception) {
-                    null
-                }
+                val msg = parseApiErrorMessage(response.errorBody()?.string())
                 errorMessage = msg ?: "Gagal menambah data (${response.code()})"
                 false
             }
